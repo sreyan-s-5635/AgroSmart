@@ -1,0 +1,71 @@
+{% extends "base.html" %}{% block body %}
+<style>
+.schemes-intro{max-width:850px;margin:0 0 1.2rem;color:#52665a}
+.scheme-toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,320px);gap:.8rem;margin:1rem 0}
+.scheme-toolbar label{margin:0;font-size:.9rem}
+.scheme-toolbar input,.scheme-toolbar select{display:block;margin-top:.25rem}
+.scheme-list{display:grid;gap:.7rem}
+.scheme-card{background:#fff;border:1px solid #dfe8d6;border-left:4px solid #38804b;border-radius:8px;padding:0 .9rem}
+.scheme-card[hidden]{display:none}
+.scheme-card summary{cursor:pointer;padding:.9rem .15rem;list-style-position:outside}
+.scheme-card summary:focus-visible{outline:3px solid #f3bd45;outline-offset:3px}
+.scheme-card h2{font-size:1.12rem;margin:.2rem 0}
+.scheme-card p{margin:.35rem 0;color:#52665a}
+.scheme-category{font-size:.84rem;font-weight:700;color:#287346}
+.scheme-benefit{color:#193126!important}
+.scheme-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem 1.2rem;padding:0 .15rem 1rem}
+.scheme-details div{min-width:0}
+.scheme-details dt{font-weight:800;color:#193126}
+.scheme-details dd{margin:.15rem 0 0;color:#52665a}
+.scheme-links{display:flex;flex-wrap:wrap;gap:.5rem 1.2rem;padding-top:.8rem;border-top:1px solid #e5ecdf}
+.scheme-links a,.scheme-note a{color:#215439;font-weight:700;text-underline-offset:3px}
+.scheme-count{min-height:1.5em;color:#52665a}
+.scheme-note{margin-top:1.1rem;padding:1rem 1.15rem;background:#f4ead0;border-left:4px solid #d19b2a;border-radius:6px}
+.scheme-note p{margin:.25rem 0}
+@media(max-width:650px){.scheme-toolbar,.scheme-details{grid-template-columns:1fr}.scheme-card{padding:0 .75rem}}
+</style>
+<h1>Schemes &amp; Subsidies</h1>
+<p class="schemes-intro">Explore major national agriculture programs and state-run seed assistance. Search by scheme or filter by category to compare benefits, eligibility and next steps.</p>
+<div class="scheme-toolbar">
+<label for="scheme-search">Search schemes<input id="scheme-search" type="search" placeholder="Try PM-KISAN, irrigation, livestock"></label>
+<label for="scheme-category">Category<select id="scheme-category"><option value="">All categories</option>{% for category in categories %}<option value="{{category}}">{{category}}</option>{% endfor %}</select></label>
+</div>
+<p class="scheme-count" id="scheme-count" role="status">Showing {{schemes|length}} schemes</p>
+<div class="scheme-list" id="scheme-list">
+{% for scheme in schemes %}
+<details class="scheme-card" data-category="{{scheme.category}}">
+<summary><span class="scheme-category">{{scheme.category}}</span><h2>{{scheme.name}}</h2><p class="scheme-benefit"><strong>Amount / benefit:</strong> {{scheme.benefit}}</p></summary>
+<dl class="scheme-details">
+<div><dt>Who can apply</dt><dd>{{scheme.eligibility}}</dd></div>
+<div><dt>Amount or benefit</dt><dd>{{scheme.benefit}}</dd></div>
+<div><dt>Documents to prepare</dt><dd>{{scheme.documents}}</dd></div>
+<div><dt>How to apply</dt><dd>{{scheme.apply}}</dd></div>
+</dl>
+<p class="scheme-links"><a href="{{scheme.apply_url}}" target="_blank" rel="noopener noreferrer">Open application / service portal</a><a href="{{scheme.source_url}}" target="_blank" rel="noopener noreferrer">Official details: {{scheme.source_name}}</a></p>
+</details>
+{% endfor %}
+</div>
+<p id="scheme-empty" hidden>No schemes match those filters. Try a different search or category.</p>
+<aside class="scheme-note"><p><strong>Important:</strong> Details reviewed {{last_reviewed}}. This is a guide to major national programs, not a complete list of every state or district scheme. Subsidy rates, limits, eligibility and deadlines can change; some support is a loan or insurance rather than a cash grant. Confirm the latest terms with the linked government portal and your local agriculture office before paying or buying equipment.</p><p><a href="https://www.myscheme.gov.in/" target="_blank" rel="noopener noreferrer">Search the official MyScheme directory for state-specific programs</a></p></aside>
+<script>
+const searchInput = document.getElementById("scheme-search");
+const categorySelect = document.getElementById("scheme-category");
+const schemeCards = [...document.querySelectorAll(".scheme-card")];
+const schemeCount = document.getElementById("scheme-count");
+const emptyMessage = document.getElementById("scheme-empty");
+function filterSchemes() {
+	const query = searchInput.value.trim().toLocaleLowerCase();
+	const category = categorySelect.value;
+	let visible = 0;
+	for (const card of schemeCards) {
+		const matches = (!category || card.dataset.category === category) && (!query || card.textContent.toLocaleLowerCase().includes(query));
+		card.hidden = !matches;
+		if (matches) visible++;
+	}
+	schemeCount.textContent = `Showing ${visible} of ${schemeCards.length} schemes`;
+	emptyMessage.hidden = visible !== 0;
+}
+searchInput.addEventListener("input", filterSchemes);
+categorySelect.addEventListener("change", filterSchemes);
+</script>
+{% endblock %}

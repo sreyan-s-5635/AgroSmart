@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% block body %}<h1>{{t('cart_title')}}</h1>
+{% if items %}<div class="card"><table>{% for i in items %}<tr><td>{{i.name}} ({{i.unit}})</td><td>{{i.qty}} × {{i.price|inr}}</td><td>{{i.sub|inr}}</td><td><a href="/remove/{{i.id}}">{{t('remove')}}</a></td></tr>{% endfor %}</table>
+<p class="big">{{t('total')}}: {{total|inr}}</p></div>
+<form class="card cart-checkout" id="cart-checkout" method="post"><label>{{t('address')}}<textarea name="address" rows="3" required></textarea></label>
+<fieldset class="payment-section"><legend>{{t('payment_method')}}</legend><p class="payment-help">{{t('online_methods')}}</p><div class="payment-options">
+<label class="payment-choice"><input type="radio" name="pay" value="cod" {% if selected_payment|default('cod') == 'cod' %}checked{% endif %}><span class="payment-copy"><strong>{{t('cash_on_delivery')}}</strong><small>{{t('place_cod')}}</small></span></label>
+{% for method in ['upi', 'card', 'netbanking', 'wallet', 'paylater', 'emi'] %}<label class="payment-choice"><input type="radio" name="pay" value="{{method}}" {% if selected_payment|default('cod') == method %}checked{% endif %}><span class="payment-copy"><strong>{{t('payment_' ~ method)}}</strong></span></label>{% endfor %}
+</div>{% if not online_pay %}<p class="payment-note">{{t('online_unavailable')}}</p>{% endif %}</fieldset>
+<button class="checkout-submit" id="checkout-submit" type="submit">{{t('continue_payment')}}</button><p class="muted" id="payment-status" role="status" aria-live="polite"></p></form>
+{% if online_pay %}<script src="https://checkout.razorpay.com/v1/checkout.js"></script><script>
+const cartForm=document.getElementById("cart-checkout"),checkoutButton=document.getElementById("checkout-submit"),paymentStatus=document.getElementById("payment-status"),razorpayKeyId={{razorpay_key_id|tojson}};
+const methodNames={upi:{{t('payment_upi')|tojson}},card:{{t('payment_card')|tojson}},netbanking:{{t('payment_netbanking')|tojson}},wallet:{{t('payment_wallet')|tojson}},paylater:{{t('payment_paylater')|tojson}},emi:{{t('payment_emi')|tojson}}};
+cartForm.addEventListener("submit",async event=>{const method=new FormData(cartForm).get("pay");if(method==="cod")return;event.preventDefault();paymentStatus.textContent="";checkoutButton.disabled=true;
+try{const response=await fetch("/api/create-order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({address:cartForm.elements.address.value,payment_method:method})}),order=await response.json();if(!response.ok)throw new Error(order.error||"Could not start payment.");
+const checkout=new Razorpay({key:razorpayKeyId,amount:order.amount,currency:order.currency,name:"KisanMitra",order_id:order.order_id,config:{display:{blocks:{selected:{name:"Pay via "+methodNames[method],instruments:[{method}]}},sequence:["block.selected"],preferences:{show_default_blocks:true}}},
+handler:async result=>{try{const verification=await fetch("/api/verify-payment",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(result)}),verified=await verification.json();if(!verification.ok||!verified.ok)throw new Error(verified.error||"Payment verification failed.");window.location.assign("/orders");}catch(error){paymentStatus.textContent=error.message;checkoutButton.disabled=false;}},
+modal:{ondismiss:()=>{paymentStatus.textContent="Payment cancelled. Your order has not been marked as paid.";checkoutButton.disabled=false;}}});
+checkout.on("payment.failed",failure=>{paymentStatus.textContent=failure.error?.description||"Payment failed. Please try again.";checkoutButton.disabled=false;});checkout.open();
+}catch(error){paymentStatus.textContent=error.message;checkoutButton.disabled=false;}});
+</script>{% endif %}
+{% else %}<p>{{t('empty')}} <a href="/shop">{{t('shop')}}</a></p>{% endif %}{% endblock %}

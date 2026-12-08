@@ -1,0 +1,26 @@
+{% extends "base.html" %}{% block body %}
+<style>
+.login-gallery{align-self:stretch;width:100%;aspect-ratio:auto;overflow:visible;display:flex;flex-direction:column;justify-content:center;gap:.75rem;padding:clamp(.75rem,2vw,1.25rem)}
+.login-gallery img{position:static;inset:auto;width:100%;height:auto;display:block;object-fit:cover;border-radius:8px}
+.login-gallery .login-main-image{aspect-ratio:3/2;object-position:center}
+.login-photo-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
+.login-footer{max-width:1050px;margin:0 auto 1.5rem;text-align:center;color:#62705e;font-size:.82rem;line-height:1.6}
+.login-footer p{margin:.15rem 0}
+.login-photo-row img{aspect-ratio:3/2}
+@media(max-width:460px){.login-gallery{padding:.75rem;gap:.55rem}.login-photo-row{gap:.55rem}}
+</style>
+<section class="auth-layout">
+<div class="auth-art login-gallery">
+<img class="login-main-image" src="{{ url_for('static', filename='ADS/farmers-fields.jpeg') }}" alt="Farmers tending crops in the field">
+<div class="login-photo-row">
+<img src="{{ url_for('static', filename='ADS/login-watering.jpeg') }}" alt="Farmer watering young crops">
+<img src="{{ url_for('static', filename='ADS/login-harvest.jpeg') }}" alt="Farmer harvesting fresh green chilies">
+</div>
+</div>
+<div class="auth-panel"><div class="auth-mark" aria-hidden="true">🌱</div><p class="auth-eyebrow">KISANMITRA</p><h1>{{t('login')}}</h1><p class="auth-intro">Sign in to continue to your farm dashboard.</p>
+<form class="auth-form" method="post"><label>{{t('phone')}}<input name="phone" inputmode="numeric" autocomplete="tel" required></label>
+<label>{{t('password')}}<input type="password" name="password" autocomplete="current-password" required></label><button class="auth-submit">{{t('login_btn')}}</button></form>
+<div class="auth-links"><a href="/forgot-password">Forgot password?</a><span>{{t('new_farmer')}} <a href="/register">{{t('register')}}</a></span></div></div>
+</section>
+<footer class="login-footer"><p>© 2026 KisanMitra. All rights reserved.</p><p>Created by RITESH RAMESH HONSHETTE @IBMR</p></footer>
+{% endblock %}

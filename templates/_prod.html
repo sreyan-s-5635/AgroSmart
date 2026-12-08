@@ -1,0 +1,4 @@
+<div class="card prod"><img src="/static/products/{{p.id}}.jpg" onerror="this.onerror=null;this.src='/static/products/{{p.id}}.svg'" alt="{{p.name}}">
+<b class="pn">{{p.name}}</b> <span class="badge" style="background:#2e7d5b">{{p.cat}}</span><div class="muted">{{p.company}} · {{p.unit}}</div>
+<div><b>{{t('content')}}:</b> {{p.content}}</div><div><b>{{t('dose')}}:</b> {{p.dose}}</div><div class="muted">{{t('uses')}}: {{p.uses}}</div>
+<div class="big">{{p.price|inr}}</div>{% if p.stock is not defined or p.stock>0 %}<a class="btn" href="/add/{{p.id}}?next={{nxt|default('/shop')}}">{{t('add_cart')}}</a>{% else %}<p class="muted">{{t('out_stock')}}</p>{% endif %}</div>

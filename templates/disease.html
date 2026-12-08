@@ -1,0 +1,173 @@
+{% extends "base.html" %}{% block body %}<h1>{{t('disease_title')}}</h1>
+<style>
+.disease-photo-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;margin-top:.9rem}
+.disease-photo-actions button{margin-top:0}
+.disease-photo-status{margin:.65rem 0 0}
+.disease-camera[hidden],.disease-leaf-preview[hidden]{display:none}
+.disease-camera{margin-top:1rem}
+.disease-camera video{display:block;width:100%;max-height:420px;aspect-ratio:4/3;object-fit:contain;background:#14281d;border-radius:8px}
+.disease-camera-controls{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.65rem}
+.disease-camera-controls button{margin-top:0}
+.disease-leaf-preview{display:block;width:min(100%,420px);max-height:320px;object-fit:contain;margin-top:.8rem;border-radius:8px;background:#f3f8ee}
+.crop-directory{margin:1rem 0}
+.crop-directory select{max-width:480px}
+.crop-recommendations{margin-top:1.25rem}
+.organic-library{margin:1.25rem 0}
+.organic-library details>summary{cursor:pointer;font-weight:700}
+.organic-library-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.7rem;margin:.8rem 0}
+.organic-method{padding:.7rem 0;border-bottom:1px solid var(--line,#d8e1d7)}
+.organic-method[hidden]{display:none}
+.organic-method-heading{display:flex;flex-wrap:wrap;align-items:baseline;gap:.35rem .7rem}
+.organic-method small{color:#5c6d59}
+.organic-method p{margin:.3rem 0 0}
+.organic-sources{display:flex;flex-wrap:wrap;gap:.4rem 1rem;margin-top:1rem}
+</style>
+<form class="card" method="post" enctype="multipart/form-data">
+<div class="crop-directory">
+<label>{{t('select_crop')}}<select id="crop-selector" name="crop" required>
+<option value="">{{t('select_crop')}}</option>
+<optgroup label="{{t('diagnosis_supported')}}">
+{% for crop in crops if crop.name in model_crops %}<option value="{{crop.name}}" {% if crop.name == selected_crop %}selected{% endif %}>{{crop.name}}</option>{% endfor %}
+</optgroup>
+<optgroup label="{{t('diagnosis_not_supported')}}">
+{% for crop in crops if crop.name not in model_crops %}<option value="{{crop.name}}" disabled {% if crop.name == selected_crop %}selected{% endif %}>{{crop.name}}</option>{% endfor %}
+</optgroup>
+</select></label>
+</div>
+<label>{{t('upload')}}<input id="leaf-photo" type="file" name="leaf" accept="image/*" required></label>
+<div class="disease-photo-actions"><button class="btn alt" type="button" id="use-camera">📷 Use camera</button><span class="muted">Allow camera access when your browser asks.</span></div>
+<section id="disease-camera" class="disease-camera" aria-label="Camera preview" hidden>
+<video id="disease-camera-video" autoplay playsinline muted></video>
+<div class="disease-camera-controls"><button type="button" id="capture-leaf">Capture photo</button><button type="button" class="btn alt" id="close-camera">Close camera</button></div>
+</section>
+<img id="leaf-preview" class="disease-leaf-preview" alt="Selected leaf photo preview" hidden>
+<p id="leaf-photo-status" class="muted disease-photo-status" role="status">Choose a photo or take one with your camera.</p>
+<button>{{t('find')}}</button></form><p class="muted">{{t('cnn_coverage')}}</p>
+<script>
+const leafPhoto = document.getElementById("leaf-photo");
+const cameraPanel = document.getElementById("disease-camera");
+const cameraVideo = document.getElementById("disease-camera-video");
+const photoStatus = document.getElementById("leaf-photo-status");
+const photoPreview = document.getElementById("leaf-preview");
+let cameraStream = null;
+let photoPreviewUrl = null;
+
+function stopCamera() {
+	if (cameraStream) cameraStream.getTracks().forEach(track => track.stop());
+	cameraStream = null;
+	cameraVideo.srcObject = null;
+	cameraPanel.hidden = true;
+}
+
+async function openCamera() {
+	stopCamera();
+	if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+		photoStatus.textContent = "Camera access is unavailable in this browser. Choose an image file instead.";
+		return;
+	}
+	photoStatus.textContent = "Requesting camera access...";
+	try {
+		cameraStream = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: "environment"}}, audio: false});
+		cameraVideo.srcObject = cameraStream;
+		cameraPanel.hidden = false;
+		await cameraVideo.play();
+		photoStatus.textContent = "Position one crop leaf in the frame, then capture the photo.";
+	} catch (error) {
+		stopCamera();
+		if (error.name === "NotAllowedError" || error.name === "SecurityError") {
+			photoStatus.textContent = "Camera permission was blocked. Allow camera access in browser settings, or choose an image file.";
+		} else if (error.name === "NotFoundError" || error.name === "NotReadableError") {
+			photoStatus.textContent = "No available camera was found. Choose an image file instead.";
+		} else {
+			photoStatus.textContent = "Could not open the camera. Choose an image file instead.";
+		}
+	}
+}
+
+async function captureLeaf() {
+	if (!cameraVideo.videoWidth || !cameraVideo.videoHeight) {
+		photoStatus.textContent = "The camera is starting. Please wait a moment and try again.";
+		return;
+	}
+	const scale = Math.min(1, 1600 / Math.max(cameraVideo.videoWidth, cameraVideo.videoHeight));
+	const canvas = document.createElement("canvas");
+	canvas.width = Math.round(cameraVideo.videoWidth * scale);
+	canvas.height = Math.round(cameraVideo.videoHeight * scale);
+	canvas.getContext("2d").drawImage(cameraVideo, 0, 0, canvas.width, canvas.height);
+	const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", .88));
+	if (!blob) {
+		photoStatus.textContent = "Could not capture the image. Please try again.";
+		return;
+	}
+	const file = new File([blob], `leaf-${Date.now()}.jpg`, {type: "image/jpeg"});
+	const transfer = new DataTransfer();
+	transfer.items.add(file);
+	leafPhoto.files = transfer.files;
+	leafPhoto.dispatchEvent(new Event("change", {bubbles: true}));
+	stopCamera();
+}
+
+document.getElementById("use-camera").addEventListener("click", openCamera);
+document.getElementById("capture-leaf").addEventListener("click", captureLeaf);
+document.getElementById("close-camera").addEventListener("click", () => {
+	stopCamera();
+	photoStatus.textContent = "Camera closed. Choose a photo or open the camera again.";
+});
+leafPhoto.addEventListener("change", () => {
+	const file = leafPhoto.files[0];
+	if (!file) return;
+	if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
+	photoPreviewUrl = URL.createObjectURL(file);
+	photoPreview.src = photoPreviewUrl;
+	photoPreview.hidden = false;
+	photoStatus.textContent = `Photo ready: ${file.name}`;
+});
+window.addEventListener("pagehide", stopCamera);
+</script>
+<section class="organic-library">
+<details>
+<summary>{{t('organic_library')}} ({{organic_methods|length}})</summary>
+<p class="muted">{{t('organic_library_note')}}</p>
+<div class="organic-library-controls">
+<label>{{t('organic_search')}}<input id="organic-search" type="search" autocomplete="off"></label>
+<label>{{t('organic_category')}}<select id="organic-category"><option value="">{{t('organic_all')}}</option>{% for category in organic_categories %}<option value="{{category}}">{{category}}</option>{% endfor %}</select></label>
+</div>
+<p id="organic-result-count" class="muted" aria-live="polite" data-count-label="{{t('organic_count')}}"></p>
+<div id="organic-method-list">
+{% for method in organic_methods %}<article class="organic-method" data-method-category="{{method.category}}" data-method-search="{{(method.category ~ ' ' ~ method.name ~ ' ' ~ method.detail ~ ' ' ~ method.status)|lower}}">
+<div class="organic-method-heading"><b>{{method.name}}</b><small>{{method.category}} · {{method.status}}</small></div>
+<p>{{method.detail}}</p>
+</article>{% endfor %}
+</div>
+<div class="organic-sources"><b>{{t('organic_sources')}}:</b>{% for source in organic_sources %}<a href="{{source.url}}" target="_blank" rel="noopener noreferrer">{{source.title}}</a>{% endfor %}</div>
+</details>
+</section>
+<script>
+const organicSearch = document.getElementById("organic-search");
+const organicCategory = document.getElementById("organic-category");
+const organicMethods = [...document.querySelectorAll(".organic-method")];
+const organicCount = document.getElementById("organic-result-count");
+function filterOrganicMethods() {
+	const query = organicSearch.value.trim().toLowerCase();
+	const category = organicCategory.value;
+	let visible = 0;
+	organicMethods.forEach(method => {
+		const matches = method.dataset.methodSearch.includes(query) && (!category || method.dataset.methodCategory === category);
+		method.hidden = !matches;
+		if (matches) visible++;
+	});
+	organicCount.textContent = visible + " " + organicCount.dataset.countLabel;
+}
+organicSearch.addEventListener("input", filterOrganicMethods);
+organicCategory.addEventListener("change", filterOrganicMethods);
+filterOrganicMethods();
+</script>
+{% if unsupported_crop %}<div class="card"><b>{{t('unsupported_model').replace('{crop}', unsupported_crop)}}</b></div>{% endif %}
+{% if r %}<div class="card grid"><div><img src="{{r.img}}" alt="Uploaded crop leaf" style="max-width:100%;border-radius:10px"><h2 style="margin-top:.8rem">{{t('top_matches')}}</h2>{% for n,c in r.top %}<div>{{n}} <b>{{c}}%</b></div>{% endfor %}</div><div>
+<div class="muted">{{r.crop}}</div><div class="big">{% if r.low %}{{t('possible_match')}}{% endif %}{{r.disease}}</div><div class="muted">{{r.type}} · {{t('confidence')}} {{r.conf}}%</div>{% if r.low %}<p><b>{{t('low_conf')}}</b></p><p>{{t('uncertain_advice')}}</p>{% else %}
+<p><b>{{t('manage')}}:</b> {{r.advice}}</p>
+<table><tr><th>{{t('fertilizer')}}</th><td>{{r.fertilizer}}</td></tr><tr><th>{{t('npk')}}</th><td>{{r.npk}}</td></tr><tr><th>{{t('hormone')}}</th><td>{{r.hormone}}</td></tr><tr><th>{{t('water')}}</th><td>{{r.water}}</td></tr><tr><th>{{t('approx_cost')}}</th><td>{{r.cost|inr}}</td></tr></table>
+<h3>{{t('organic_methods')}}</h3><ul>{% for method in r.organic %}<li>{{method}}</li>{% endfor %}</ul><p class="muted">{{r.organic_note}}</p>
+<p class="muted">{{t('follow_label')}}</p>{% endif %}</div></div>
+{% if not r.low and r.products %}<h2>{{t('recommended')}}</h2><div class="grid">{% set nxt='/cart' %}{% for p in r.products %}{% include "_prod.html" %}{% endfor %}</div>{% endif %}{% endif %}
+{% if crop_recs %}<section class="crop-recommendations"><h2>{{t('crop_suggestions')}}</h2><div class="grid">{% for c in crop_recs %}<div class="card"><b>{{t('crop_'+c.name)}}</b><div class="muted">{{t('suitability')}} {{c.suit}}% · {{t('profit')}} {{c.profit|inr}}</div></div>{% endfor %}</div><a class="btn alt" href="/crops">{{t('crops_title')}}</a></section>{% endif %}{% endblock %}

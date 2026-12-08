@@ -1,0 +1,3 @@
+{% extends "base.html" %}{% block body %}<h1>{{t('orders_title')}}</h1>
+{% for o in orders %}<div class="card"><b>#{{o.id}}</b> <span class="muted">{{o.created}}</span> <span class="badge">{{o.status}}</span> <span class="muted">{{o.payment}}</span><br>{% for i in o["items"] %}{{i.name}} × {{i.qty}}<br>{% endfor %}<div class="big">{{o.total|inr}}</div><div class="muted">{{o.address}}</div></div>
+{% else %}<p>{{t('no_orders')}}</p>{% endfor %}{% endblock %}

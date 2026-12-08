@@ -1,0 +1,102 @@
+{% extends "base.html" %}{% block body %}<h1>{{t('farm_title')}}</h1>
+<form class="card" method="post"><div class="grid">
+<label>{{t('state')}}<select id="state" name="state" required>{% for s in states %}<option value="{{s}}" {{"selected" if f and f.state==s or not f and s=='Maharashtra'}}>{{s}}</option>{% endfor %}</select></label>
+<label>District<select id="district-select" hidden disabled></select><input id="district-input" name="district" value="{{f.district if f else ''}}" required></label>
+<label>Taluka / Tehsil<select id="taluka-select" hidden disabled></select><input id="taluka-input" name="taluka" value="{{f.taluka if f else ''}}" required></label>
+<label>{{t('village')}}<select id="village-select" hidden disabled></select><input id="village-input" name="village" value="{{f.village if f else ''}}" required></label>
+<p id="location-status" class="muted" role="status"></p>
+<p class="muted">Village choices are based on available populated-place records. If your village is missing, enter it manually.</p>
+<label>{{t('area')}}<input name="area" type="number" step="0.1" min="0.1" value="{{f.area if f}}" required></label>
+<label>{{t('soil')}}<select name="soil">{% for s in ["loamy","clay","sandy","black"] %}<option value="{{s}}" {{"selected" if f and f.soil==s}}>{{t('soil_'+s)}}</option>{% endfor %}</select></label>
+<label>{{t('temp')}}<input id="temp" name="temp" type="number" step="0.1" value="{{f.temp if f}}" required></label>
+<label>{{t('humidity')}}<input id="hum" name="humidity" type="number" step="0.1" value="{{f.humidity if f}}" required></label>
+<label>{{t('rainfall')}}<input name="rainfall" type="number" value="{{f.rainfall if f}}" required></label>
+<label>{{t('ph')}}<input name="ph" type="number" step="0.1" value="{{f.ph if f else 6.5}}" required></label>
+<label>{{t('n_label')}}<input name="n" type="number" value="{{f.n if f else 60}}" required></label>
+<label>{{t('p_label')}}<input name="p" type="number" value="{{f.p if f else 40}}" required></label>
+<label>{{t('k_label')}}<input name="k" type="number" value="{{f.k if f else 40}}" required></label></div>
+<input type="hidden" id="latitude" name="latitude" value="{{f.latitude if f and f.latitude is not none else ''}}">
+<input type="hidden" id="longitude" name="longitude" value="{{f.longitude if f and f.longitude is not none else ''}}">
+<button type="button" class="btn alt" id="gps">Use GPS to fill location</button> <span id="gps-status" class="muted" role="status"></span><br>
+<p class="muted">GPS fills nearby location and coordinates only; it does not retrieve a 7/12 extract.</p>
+<button type="button" class="btn alt" id="wx">{{t('autofill')}}</button> <button>{{t('save_see')}}</button></form>
+<script>
+const $ = id => document.getElementById(id);
+const saved = {{ {'district': f.district if f else '', 'taluka': f.taluka if f else '', 'village': f.village if f else ''}|tojson }};
+const normalize = value => (value || "").toLocaleLowerCase().replace(/[^a-z0-9]/g, "");
+let statePlaces = [];
+const getPlaces = async parentId => {
+	if (!parentId) return null;
+	try {
+		const response = await fetch(`/api/locations?parent_id=${encodeURIComponent(parentId)}`);
+		if (!response.ok) { const error = await response.json(); $("location-status").textContent = error.error || "Location lists unavailable; enter the details manually."; return null; }
+		return await response.json();
+	}
+	catch { return null; }
+};
+function setLocationControl(name, places, value) {
+	const select = $(`${name}-select`), input = $(`${name}-input`);
+	const match = places && value ? places.find(place => normalize(place.name) === normalize(value) || String(place.id) === String(value)) : null;
+	if (!places || !places.length || value && !match) {
+		select.hidden = true; select.disabled = true; select.name = "";
+		input.hidden = false; input.name = name; input.required = true; input.value = value || "";
+		return null;
+	}
+	select.replaceChildren(new Option(`Select ${name}`, ""), ...places.map(place => new Option(place.name, name === "village" ? place.name : place.id)));
+	select.hidden = false; select.disabled = false; select.name = name; select.required = true;
+	input.hidden = true; input.name = ""; input.required = false;
+	if (match) select.value = name === "village" ? match.name : match.id;
+	return match ? match.id : null;
+}
+async function loadVillages(talukaId, village = "") {
+	const places = await getPlaces(talukaId);
+	setLocationControl("village", places, village);
+}
+async function loadTalukas(districtId, taluka = "", village = "") {
+	const places = await getPlaces(districtId);
+	const selectedId = setLocationControl("taluka", places, taluka);
+	await loadVillages(selectedId, village);
+}
+async function loadDistricts(district = "", taluka = "", village = "") {
+	const state = statePlaces.find(place => normalize(place.name) === normalize($("state").value));
+	const places = await getPlaces(state && state.id);
+	const selectedId = setLocationControl("district", places, district);
+	await loadTalukas(selectedId, taluka, village);
+}
+$("state").addEventListener("change", () => loadDistricts());
+$("district-select").addEventListener("change", event => loadTalukas(event.target.value));
+$("taluka-select").addEventListener("change", event => loadVillages(event.target.value));
+(async () => {
+	statePlaces = await getPlaces("india") || [];
+	await loadDistricts(saved.district, saved.taluka, saved.village);
+})();
+$("gps").onclick = () => {
+	const status = $("gps-status");
+	if (!navigator.geolocation) { status.textContent = "GPS is not available in this browser."; return; }
+	status.textContent = "Finding your location...";
+	navigator.geolocation.getCurrentPosition(async position => {
+		try {
+			const {latitude, longitude} = position.coords;
+			const response = await fetch(`/api/reverse-location?lat=${latitude}&lon=${longitude}`);
+			const place = await response.json();
+			if (!response.ok) throw new Error(place.error);
+			$("latitude").value = latitude; $("longitude").value = longitude;
+			if (place.state && ![...$("state").options].some(option => normalize(option.value) === normalize(place.state))) $("state").add(new Option(place.state, place.state));
+			if (place.state) $("state").value = [...$("state").options].find(option => normalize(option.value) === normalize(place.state)).value;
+			await loadDistricts(place.district, place.taluka, place.village);
+			status.textContent = "Location filled. Confirm the details before saving.";
+		} catch (error) { status.textContent = error.message || "Could not find this location."; }
+	}, error => { status.textContent = error.message; }, {enableHighAccuracy: true, timeout: 12000});
+};
+$("wx").onclick = async () => {
+	const village = $("village-select").hidden ? $("village-input").value : $("village-select").selectedOptions[0]?.text;
+	const params = new URLSearchParams({q: village || ""});
+	const latitude = $("latitude").value, longitude = $("longitude").value;
+	if (latitude && longitude) {
+		params.set("lat", latitude);
+		params.set("lon", longitude);
+	}
+	const response = await fetch("/api/weather?" + params.toString()); const data = await response.json();
+	if (data.error) { alert(data.error); return; } $("temp").value = data.temp; $("hum").value = data.humidity;
+};
+</script>{% endblock %}

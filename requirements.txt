@@ -1,0 +1,9 @@
+flask>=3.0
+tensorflow>=2.16
+pillow
+numpy
+scikit-learn
+joblib
+razorpay
+requests
+python-dotenv

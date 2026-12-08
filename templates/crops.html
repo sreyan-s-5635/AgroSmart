@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block body %}<h1>{{t('crops_title')}} ({{f.area}} {{t('area').split('(')[1].rstrip(')')}})</h1>
+{% for c in recs %}<div class="card"><div class="grid"><div><div class="big">{{t('crop_'+c.name)}}</div><div class="muted">{{t('suitability')}} {{c.suit}}% · {{c.days}} {{t('days')}}</div>
+<p>{{t('exp_yield')}}: {{c.yield_total}} {{t('quintals')}}<br>{{t('price_q')}}: {{c.price|inr}} {% if c.live %}<span class="badge">{{t('live')}}</span>{% endif %}</p></div>
+<div><p>{{t('cost')}}: {{c.cost_total|inr}}<br>{{t('revenue')}}: {{c.revenue|inr}}<br><b class="big">{{t('profit')}}: {{c.profit|inr}}</b> ({{c.roi}}% {{t('roi')}})</p></div>
+<div><p><b>{{t('npk_dose')}}:</b> {{c.npk}}<br><b>{{t('water')}}:</b> {{c.water}}</p></div></div></div>{% endfor %}
+<a class="btn alt" href="/shop">{{t('buy_inputs')}}</a>{% endblock %}

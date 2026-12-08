@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% block body %}
+<section class="hero"><div><h1>{{t('hello')}}, {{session.name}} 🌾</h1><div>{{t('dash_sub')}} {{f.village}}, {{f.state}}</div></div>
+<div class="wx">{% if wx %}<b>{{wx.temp|round|int}}°C</b> {{wx.desc}}<br>💧 {{wx.humidity}}% · 🌬 {{wx.wind}} m/s{% elif weather_configured %}{{t('weather_unavailable')}}{% else %}{{t('no_weather')}}{% endif %}</div>
+<div class="hero-photo"><img src="{{ url_for('static', filename='ADS/farm-landscape.png') }}" alt="Farm fields at the start of a new season"></div></section>
+<div class="stats">
+<div class="stat s1"><span>{{t('area')}}</span><b>{{f.area}}</b></div>
+<div class="stat s2"><span>{{t('best_crop')}}</span><b>{{t('crop_'+top.name) if top else '-'}}</b></div>
+<div class="stat s3"><span>{{t('exp_profit')}}</span><b>{{top.profit|inr if top else '-'}}</b></div>
+<div class="stat s4"><span>{{t('orders_count')}}</span><b>{{n_orders}}</b></div></div>
+<h2>{{t('quick')}}</h2>
+<div class="tiles"><a class="tile t1" href="/crops"><i>🌱</i>{{t('crops')}}</a><a class="tile t2" href="/disease"><i>🍃</i>{{t('disease')}}</a><a class="tile t3" href="/shop"><i>🛒</i>{{t('shop')}}</a><a class="tile t4" href="/orders"><i>📦</i>{{t('orders')}}</a></div>
+<div class="charts"><div class="card"><h2>{{t('chart_profit')}}</h2><canvas id="c1"></canvas></div>
+<div class="card"><h2>{{t('chart_fit')}}</h2><canvas id="c2"></canvas></div>
+<div class="card"><h2>{{t('chart_spend')}}</h2>{% if data.spend.values %}<canvas id="c3"></canvas>{% else %}<p class="muted">{{t('no_spend')}}</p>{% endif %}</div></div>
+<div class="card"><h2>{{t('mandi')}}</h2><table>{% for c in recs %}<tr><td>{{t('crop_'+c.name)}}</td><td><b>{{c.price|inr}}</b></td><td>{% if c.live %}<span class="badge">{{t('live')}}</span>{% endif %}</td></tr>{% endfor %}</table></div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script id="dashboard-data" type="application/json">{{data|tojson}}</script>
+<script>const D=JSON.parse(document.getElementById("dashboard-data").textContent),C=["#2e9e4f","#ffb703","#219ebc","#ef476f","#7b5cff","#8bc34a"];
+new Chart(c1,{type:"bar",data:{labels:D.profit.labels,datasets:[{data:D.profit.values,backgroundColor:C,borderRadius:8}]},options:{plugins:{legend:{display:false}}}});
+new Chart(c2,{type:"radar",data:{labels:D.fit.labels,datasets:[{data:D.fit.values,backgroundColor:"#2e9e4f55",borderColor:"#2e9e4f",pointBackgroundColor:"#ffb703"}]},options:{plugins:{legend:{display:false}},scales:{r:{min:0,max:100}}}});
+if(D.spend.values.length)new Chart(c3,{type:"doughnut",data:{labels:D.spend.labels,datasets:[{data:D.spend.values,backgroundColor:C}]}});</script>{% endblock %}

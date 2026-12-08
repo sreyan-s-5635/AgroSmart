@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block body %}<h1>{{t('shop_title')}}</h1>
+<form method="get" style="display:flex;gap:.5rem"><input name="s" value="{{s}}" placeholder="{{t('search')}}"><button style="margin:0">{{t('find_btn')}}</button></form>
+<p><a href="/shop">{{t('all')}}</a> · <a href="/shop?cat=Pesticides"><b>{{t('pesticides')}}</b></a> · <a href="/shop?cat=Fertilizers"><b>{{t('fertilizers')}}</b></a>{% for c in cats %} · <a href="/shop?cat={{c}}">{{c}}</a>{% endfor %}</p>
+<div class="grid">{% for p in products %}{% include "_prod.html" %}{% endfor %}</div><p class="muted">{{t('img_note')}}</p>{% endblock %}

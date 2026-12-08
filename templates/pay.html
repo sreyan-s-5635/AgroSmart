@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block body %}<h1>{{t('pay_title')}}</h1><div class="card"><p>{{t('pay_selected')}} <strong>{{method_name}}</strong></p><p class="big">{{total|inr}}</p><button id="pay">{{t('pay_now')}}</button></div>
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>const paymentMethod={{method|tojson}},paymentName={{method_name|tojson}};document.getElementById("pay").onclick=()=>new Razorpay({key:"{{key}}",amount:{{amount}},currency:"INR",name:"KisanMitra",order_id:"{{rzp}}",config:{display:{blocks:{chosen:{name:"Pay via "+paymentName,instruments:[{method:paymentMethod}]}},sequence:["block.chosen"],preferences:{show_default_blocks:true}}},
+handler:r=>fetch("/pay/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(r)}).then(x=>x.json()).then(d=>location.href=d.ok?"/orders":"/cart")}).open();</script>{% endblock %}
