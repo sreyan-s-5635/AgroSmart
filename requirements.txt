@@ -7,3 +7,4 @@ joblib
 razorpay
 requests
 python-dotenv
+gunicorn
